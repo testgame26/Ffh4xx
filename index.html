@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Master | Admin Isaac</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { background-color: #080808; color: #fff; font-family: 'Courier New', monospace; margin: 0; padding: 10px; display: flex; justify-content: center; }
+        
+        /* TELA DE LOGIN */
+        #login-screen { width: 100%; max-width: 350px; border: 2px solid #ff0000; border-radius: 20px; padding: 30px; background: #000; box-shadow: 0 0 20px #ff0000; text-align: center; margin-top: 50px; position: absolute; z-index: 100; }
+        
+        /* PAINEL PRINCIPAL (ESCONDIDO ATÉ LOGAR) */
+        #admin-content { display: none; width: 100%; max-width: 500px; border: 2px solid #ff0000; border-radius: 15px; padding: 15px; background: #000; box-shadow: 0 0 20px #ff0000; }
+
+        h1 { color: #ff0000; text-align: center; font-size: 20px; text-shadow: 0 0 10px #ff0000; }
+        input, select { width: 100%; padding: 12px; background: #111; border: 1px solid #ff0000; color: white; border-radius: 5px; margin-bottom: 15px; box-sizing: border-box; }
+        
+        button { width: 100%; padding: 15px; font-weight: bold; cursor: pointer; border-radius: 5px; border: none; text-transform: uppercase; transition: 0.3s; }
+        .btn-red { background: #ff0000; color: white; }
+        .btn-copy { background: #32ff32; color: #000; display: none; margin-top: 10px; }
+        
+        .stats-bar { display: flex; justify-content: space-around; background: #111; padding: 10px; border-radius: 10px; margin: 15px 0; border: 1px solid #333; }
+        .stat-val { display: block; color: #32ff32; font-weight: bold; font-size: 16px; }
+
+        .table-area { margin-top: 20px; overflow-x: auto; background: #0a0a0a; padding: 10px; border-radius: 10px; border: 1px solid #333; }
+        table { width: 100%; border-collapse: collapse; font-size: 10px; }
+        th { background: #1a1a1a; color: #ff0000; padding: 10px; border: 1px solid #333; }
+        td { padding: 8px; border: 1px solid #333; text-align: center; }
+        
+        .btn-action { padding: 5px; border-radius: 4px; border: none; cursor: pointer; font-size: 9px; margin: 2px; font-weight: bold; }
+        .off { background: #ff0000; color: #fff; }
+        .on { background: #32ff32; color: #000; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <h1>LOGIN ADMIN</h1>
+        <input type="text" id="user-admin" placeholder="Usuário">
+        <input type="password" id="pass-admin" placeholder="Senha">
+        <button class="btn-red" onclick="autenticar()">ENTRAR</button>
+    </div>
+
+    <div id="admin-content">
+        <h1>UNIVERSAL MASTER CONTROLE</h1>
+        
+        <div class="stats-bar">
+            <div>KEYS: <span class="stat-val" id="total-keys">0</span></div>
+            <div>REVENDA: <span class="stat-val" id="total-res">0</span></div>
+        </div>
+
+        <label>TEMPO:</label>
+        <select id="key-days">
+            <option value="1">1 DIA</option>
+            <option value="5">5 DIAS</option>
+            <option value="7">7 DIAS</option>
+            <option value="15">15 DIAS</option>
+            <option value="30">30 DIAS</option>
+        </select>
+
+        <label>SLOTS (DISPOSITIVOS):</label>
+        <select id="key-slots">
+            <option value="1">1 Disp.</option>
+            <option value="2">2 Disp.</option>
+            <option value="3">3 Disp.</option>
+            <option value="4">4 Disp.</option>
+            <option value="5">5 Disp.</option>
+        </select>
+
+        <button class="btn-red" onclick="gerarKey()">GERAR KEY AGORA</button>
+        <button id="btn-copy-id" class="btn-copy" onclick="copyToClipboard()">COPIAR KEY</button>
+
+        <div class="table-area">
+            <h3 style="color:#32ff32; font-size:12px;">GERENCIAMENTO</h3>
+            <table>
+                <thead>
+                    <tr><th>KEY</th><th>SLOTS</th><th>STATUS</th><th>AÇÃO</th></tr>
+                </thead>
+                <tbody id="key-list"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDO6IgFdC-j2w282LyL5LH_AIQIy8LUOD8",
+            databaseURL: "https://universal-hub-0711-default-rtdb.firebaseio.com", 
+            projectId: "universal-hub-0711",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let ultimaKey = "";
+
+        // LOGIN
+        function autenticar() {
+            const u = document.getElementById('user-admin').value;
+            const p = document.getElementById('pass-admin').value;
+            if(u === "isaac" && p === "0711") {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('admin-content').style.display = 'block';
+                carregarDados();
+            } else { alert("Acesso Negado!"); }
+        }
+
+        // GERADOR
+        function gerarKey() {
+            const dias = parseInt(document.getElementById('key-days').value);
+            const slots = parseInt(document.getElementById('key-slots').value);
+            const id = Math.random().toString(36).substr(2, 6).toUpperCase();
+            const fullKey = "FFH4X-" + (dias == 1 ? "HOUR" : "DAY") + "-" + id;
+            
+            db.ref('Keys/' + fullKey).set({
+                status: "active",
+                validade: Date.now() + (dias * 24 * 60 * 60 * 1000),
+                max_slots: slots,
+                usados: 0,
+                hwids: ""
+            }).then(() => {
+                ultimaKey = fullKey;
+                document.getElementById('btn-copy-id').style.display = 'block';
+                document.getElementById('btn-copy-id').innerText = "COPIAR: " + fullKey;
+            });
+        }
+
+        function copyToClipboard() {
+            navigator.clipboard.writeText(ultimaKey);
+            alert("Key Copiada!");
+        }
+
+        // CARREGAR KEYS NA TABELA
+        function carregarDados() {
+            db.ref('Keys').on('value', snap => {
+                const list = document.getElementById('key-list');
+                list.innerHTML = "";
+                let count = 0;
+                snap.forEach(child => {
+                    count++;
+                    const k = child.key;
+                    const d = child.val();
+                    list.innerHTML += `<tr>
+                        <td>${k}</td>
+                        <td>${d.usados}/${d.max_slots}</td>
+                        <td style="color:${d.status=='active'?'#32ff32':'#f00'}">${d.status}</td>
+                        <td><button class="btn-action off" onclick="banir('${k}')">BAN</button></td>
+                    </tr>`;
+                });
+                document.getElementById('total-keys').innerText = count;
+            });
+        }
+
+        function banir(id) { db.ref('Keys/'+id).update({status: 'banned'}); }
+    </script>
+</body>
+</html>
